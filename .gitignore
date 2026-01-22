@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Environment
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-*
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Banco de dados (PostgreSQL local)
+*.db
+*.sqlite
+pgdata/
+postgres_data/
+postgresql/
+
+# Backend específico
+/alembic/versions/
+!alembic/versions/README.md
+
+# Logs
+*.log
+logs/
+
+# Arquivos temporários
+*.tmp
+*.temp
+
+# Configurações específicas
+instance/
+migrations/
