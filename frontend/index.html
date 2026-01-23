@@ -4,81 +4,122 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Study Organizer</title>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
-    <h1>📚 Study Organizer</h1>
-
-    <!-- Tela de Cadastro/Login -->
-    <div id="auth" class="card">
-      <div class="auth-section">
-        <h2>📝 Cadastro</h2>
-        <input type="text" id="regName" placeholder="Nome completo">
-        <input type="email" id="regEmail" placeholder="Email">
-        <input type="password" id="regPassword" placeholder="Senha">
-        <button class="btn-primary" onclick="register()">Cadastrar</button>
+    <!-- Login/Cadastro -->
+    <div id="auth">
+      <div class="logo">
+        <i class="bi bi-journal-bookmark"></i>
+        <h1>Study<span>Organizer</span></h1>
       </div>
-
-      <div class="divider">ou</div>
-
-      <div class="auth-section">
-        <h2>🔐 Login</h2>
-        <input type="email" id="loginEmail" placeholder="Email">
-        <input type="password" id="loginPassword" placeholder="Senha">
-        <button class="btn-secondary" onclick="login()">Entrar</button>
-      </div>
-    </div>
-
-    <!-- Tela de Dashboard -->
-    <div id="dashboard" class="card" style="display:none;">
-      <div class="header">
-        <h2>👋 Bem-vindo, <span id="userName"></span>!</h2>
-        <button class="btn-logout" onclick="logout()">Sair</button>
-      </div>
-
-      <!-- Seção de Matérias -->
-      <div class="section">
-        <h3>📖 Minhas Matérias</h3>
-        <div class="form-row">
-          <input type="text" id="subjectName" placeholder="Nome da nova matéria">
-          <button class="btn-add" onclick="addSubject()">+ Adicionar Matéria</button>
+      
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button class="tab-btn active" onclick="showLogin()">Entrar</button>
+          <button class="tab-btn" onclick="showRegister()">Cadastrar</button>
         </div>
-        
-        <div class="form-row">
-          <select id="subjectList" class="subject-select">
-            <option value="">Selecione uma matéria para a tarefa...</option>
-          </select>
-        </div>
-      </div>
 
-      <!-- Seção de Nova Tarefa -->
-      <div class="section">
-        <h3>➕ Nova Tarefa</h3>
-        <input type="text" id="taskTitle" placeholder="Título da tarefa">
-        <textarea id="taskDescription" placeholder="Descrição (opcional)" rows="3"></textarea>
-        <button class="btn-primary" onclick="addTask()">Adicionar Tarefa</button>
-      </div>
-
-      <!-- Seção de Tarefas -->
-      <div class="section">
-        <h3>📋 Minhas Tarefas</h3>
-        <div id="taskList" class="task-list">
-          <!-- Tarefas serão carregadas aqui -->
+        <div id="loginForm">
+          <h2><i class="bi bi-box-arrow-in-right"></i> Entrar</h2>
+          <input type="email" id="loginEmail" placeholder="Email">
+          <input type="password" id="loginPassword" placeholder="Senha">
+          <button class="btn-primary" onclick="login()">
+            <i class="bi bi-box-arrow-in-right"></i> Entrar
+          </button>
         </div>
-        <div id="taskEmpty" class="empty-state">
-          📝 Nenhuma tarefa ainda. Crie sua primeira tarefa!
+
+        <div id="registerForm" style="display:none">
+          <h2><i class="bi bi-person-plus"></i> Cadastrar</h2>
+          <input type="text" id="regName" placeholder="Nome">
+          <input type="email" id="regEmail" placeholder="Email">
+          <input type="password" id="regPassword" placeholder="Senha">
+          <button class="btn-primary" onclick="register()">
+            <i class="bi bi-person-plus"></i> Cadastrar
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="footer">
-      <p>Study Organizer • Organize seus estudos de forma eficiente</p>
+    <!-- Dashboard -->
+    <div id="dashboard" style="display:none">
+      <div class="dashboard-header">
+        <div>
+          <h2>Olá, <span id="userName"></span>!</h2>
+          <p id="currentDate"></p>
+        </div>
+        <button class="btn-logout" onclick="logout()">
+          <i class="bi bi-box-arrow-right"></i> Sair
+        </button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon"><i class="bi bi-list-task"></i></div>
+          <h3 id="totalTasks">0</h3><p>Total</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="bi bi-clock"></i></div>
+          <h3 id="pendingTasks">0</h3><p>Pendentes</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="bi bi-check-circle"></i></div>
+          <h3 id="completedTasks">0</h3><p>Concluídas</p>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon"><i class="bi bi-book"></i></div>
+          <h3 id="subjectCount">0</h3><p>Matérias</p>
+        </div>
+      </div>
+
+      <div class="main-content">
+        <div class="content-column">
+          <div class="card">
+            <h3><i class="bi bi-book"></i> Nova Matéria</h3>
+            <div class="input-group">
+              <input type="text" id="subjectName" placeholder="Nome da matéria">
+              <button class="btn-secondary" onclick="addSubject()">
+                <i class="bi bi-plus-lg"></i> Adicionar
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3><i class="bi bi-plus-circle"></i> Nova Tarefa</h3>
+            <select id="subjectList" class="form-select">
+              <option value="">Selecione uma matéria</option>
+            </select>
+            <input type="text" id="taskTitle" placeholder="Título da tarefa">
+            <textarea id="taskDescription" placeholder="Descrição..." rows="2"></textarea>
+            <button class="btn-primary" onclick="addTask()">
+              <i class="bi bi-plus-lg"></i> Adicionar Tarefa
+            </button>
+          </div>
+        </div>
+
+        <div class="content-column">
+          <div class="card">
+            <div class="card-header">
+              <h3><i class="bi bi-list-check"></i> Tarefas</h3>
+              <div class="filters">
+                <button class="filter-btn active" onclick="filterTasks('all')">Todas</button>
+                <button class="filter-btn" onclick="filterTasks('pending')">Pendentes</button>
+                <button class="filter-btn" onclick="filterTasks('completed')">Concluídas</button>
+              </div>
+            </div>
+            
+            <div id="taskList"></div>
+            
+            <div id="noTasks" class="no-tasks">
+              <i class="bi bi-journal-x"></i>
+              <p>Nenhuma tarefa encontrada</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
