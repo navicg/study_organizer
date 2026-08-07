@@ -1,28 +1,27 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.database import Base, engine
-from app.routes.auth import router as auth_router
-from app.routes.study import router as study_router  # ⬅️ MUDOU AQUI
+from app.nucleo.configuracao import obter_configuracoes
+from app.rotas.autenticacao import roteador as roteador_autenticacao
+from app.rotas.estudo import roteador as roteador_estudo
 
-# Cria todas as tabelas no banco
-Base.metadata.create_all(bind=engine)
+configuracoes = obter_configuracoes()
 
 app = FastAPI(title="Study Organizer API")
 
 # CORS 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_origins=configuracoes.origens_cors,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 # inclui as rotas
-app.include_router(auth_router)
-app.include_router(study_router)  # ⬅️ MUDOU AQUI
+app.include_router(roteador_autenticacao)
+app.include_router(roteador_estudo)
 
 # rota de health check simples
 @app.get("/")
-def health_check():
+def verificar_saude():
     return {"status": "ok"}

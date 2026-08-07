@@ -1,30 +1,29 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from uuid import UUID
 from datetime import datetime
 from typing import Optional
 
-class SubjectCreate(BaseModel):
+class CriacaoMateria(BaseModel):
     name: str
 
-class SubjectResponse(BaseModel):
+class RespostaMateria(BaseModel):
     id: UUID
     name: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-class TaskCreate(BaseModel):
+class CriacaoTarefa(BaseModel):
     title: str
     description: str | None = None
     subject_id: UUID
 
-class TaskUpdate(BaseModel):
+class AtualizacaoTarefa(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     completed: Optional[bool] = None
 
-class TaskResponse(BaseModel):
+class RespostaTarefa(BaseModel):
     id: UUID
     title: str
     description: str | None
@@ -33,5 +32,4 @@ class TaskResponse(BaseModel):
     user_id: UUID
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

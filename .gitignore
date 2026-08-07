@@ -14,6 +14,7 @@ venv/
 .env.development.local
 .env.test.local
 .env.production.local
+!.env.example
 
 # IDE
 .vscode/
@@ -34,9 +35,10 @@ pgdata/
 postgres_data/
 postgresql/
 
-# Backend específico
-/alembic/versions/
-!alembic/versions/README.md
+# Testes
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Logs
 *.log
@@ -48,4 +50,3 @@ logs/
 
 # Configurações específicas
 instance/
-migrations/
