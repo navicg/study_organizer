@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, DateTime
+from sqlalchemy import Boolean, Column, DateTime, String
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 
@@ -12,4 +12,9 @@ class Usuario(Base):
     name = Column(String(100), nullable=False)
     email = Column(String(150), unique=True, nullable=False)
     password_hash = Column(String, nullable=False)
+    email_verified = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), default=agora_utc)
+
+    @property
+    def account_status(self) -> str:
+        return "active"

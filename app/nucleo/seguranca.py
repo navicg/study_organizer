@@ -80,4 +80,13 @@ def obter_usuario_atual(
     if not usuario:
         raise excecao_credenciais
 
+    if not usuario.email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "EMAIL_NOT_VERIFIED",
+                "message": "Confirme seu e-mail antes de acessar o sistema",
+            },
+        )
+
     return usuario

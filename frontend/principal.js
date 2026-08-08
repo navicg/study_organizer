@@ -11,6 +11,9 @@ let materias = [];
 let tarefas = [];
 let filtroAtual = "todas";
 let avisoSessaoExibido = false;
+let emailAguardandoVerificacao = "";
+let intervaloContagemReenvio = null;
+let segundosRestantesReenvio = 0;
 let resolverModal = null;
 let elementoFocoAnterior = null;
 
@@ -20,6 +23,9 @@ const tituloModal = document.getElementById("tituloModal");
 const mensagemModal = document.getElementById("mensagemModal");
 const botaoCancelarModal = document.getElementById("botaoCancelarModal");
 const botaoConfirmarModal = document.getElementById("botaoConfirmarModal");
+const campoSenhaCadastro = document.getElementById("senhaConclusaoCadastro");
+const campoConfirmacaoSenhaCadastro = document.getElementById("confirmacaoSenhaCadastro");
+const campoCodigoVerificacao = document.getElementById("codigoVerificacao");
 
 class ErroSessaoExpirada extends Error {}
 
@@ -27,6 +33,10 @@ window.onload = inicializar;
 
 botaoCancelarModal.addEventListener("click", () => concluirModal(false));
 botaoConfirmarModal.addEventListener("click", () => concluirModal(true));
+campoSenhaCadastro.addEventListener("input", atualizarRequisitosSenha);
+campoCodigoVerificacao.addEventListener("input", () => {
+  campoCodigoVerificacao.value = campoCodigoVerificacao.value.replace(/\D/g, "").slice(0, 6);
+});
 modalSistema.addEventListener("click", evento => {
   if (evento.target === modalSistema) concluirModal(false);
 });
@@ -139,17 +149,34 @@ async function requisicaoApi(caminho, opcoes = {}, tratarNaoAutorizado = true) {
   return resposta;
 }
 
-async function obterMensagemErro(resposta) {
+async function obterErroApi(resposta) {
   try {
     const dados = await resposta.json();
-    if (typeof dados.detail === "string") return dados.detail;
+    if (typeof dados.detail === "string") {
+      return { codigo: null, mensagem: dados.detail };
+    }
     if (Array.isArray(dados.detail)) {
-      return dados.detail.map(item => item.msg).join("; ");
+      return {
+        codigo: "VALIDATION_ERROR",
+        mensagem: dados.detail.map(item => item.msg.replace(/^Value error, /, "")).join("; ")
+      };
+    }
+    if (dados.detail && typeof dados.detail === "object") {
+      return {
+        codigo: dados.detail.code || null,
+        mensagem: dados.detail.message || "Não foi possível concluir a operação",
+        segundosEspera: Number(dados.detail.retry_after_seconds || 0)
+      };
     }
   } catch (erro) {
     console.error("Não foi possível ler a resposta de erro:", erro);
   }
-  return "Não foi possível concluir a operação";
+  return { codigo: null, mensagem: "Não foi possível concluir a operação" };
+}
+
+async function obterMensagemErro(resposta) {
+  const erro = await obterErroApi(resposta);
+  return erro.mensagem;
 }
 
 function atualizarDataAtual() {
@@ -185,8 +212,13 @@ function converterDataUtc(dataTexto) {
 }
 
 function definirAbaAtiva(formularioAtivo, formularioInativo, indiceAba) {
+  pararContagemReenvio();
+  alternarCorrecaoEmail(false);
   document.getElementById(formularioAtivo).style.display = "block";
   document.getElementById(formularioInativo).style.display = "none";
+  document.getElementById("formularioVerificacao").style.display = "none";
+  document.getElementById("formularioConclusaoCadastro").style.display = "none";
+  document.getElementById("abasAutenticacao").style.display = "grid";
   document.querySelectorAll(".botao-aba").forEach(botao => {
     botao.classList.remove("ativo");
     botao.setAttribute("aria-selected", "false");
@@ -202,6 +234,112 @@ function mostrarLogin() {
 
 function mostrarCadastro() {
   definirAbaAtiva("formularioCadastro", "formularioLogin", 1);
+}
+
+function mostrarFormularioVerificacao(email, mensagem = "Digite o código enviado para continuar.", tipo = "informacao") {
+  pararContagemReenvio();
+  alternarCorrecaoEmail(false);
+  emailAguardandoVerificacao = email.trim().toLowerCase();
+  document.getElementById("formularioLogin").style.display = "none";
+  document.getElementById("formularioCadastro").style.display = "none";
+  document.getElementById("formularioConclusaoCadastro").style.display = "none";
+  document.getElementById("abasAutenticacao").style.display = "none";
+  document.getElementById("formularioVerificacao").style.display = "block";
+  document.getElementById("emailVerificacao").textContent = emailAguardandoVerificacao;
+  campoCodigoVerificacao.value = "";
+  atualizarMensagemVerificacao(mensagem, tipo);
+  window.setTimeout(() => campoCodigoVerificacao.focus(), 0);
+}
+
+function mostrarFormularioConclusaoCadastro(email, mensagem = "Email confirmado. Crie sua senha para concluir.") {
+  pararContagemReenvio();
+  emailAguardandoVerificacao = email.trim().toLowerCase();
+  document.getElementById("formularioLogin").style.display = "none";
+  document.getElementById("formularioCadastro").style.display = "none";
+  document.getElementById("formularioVerificacao").style.display = "none";
+  document.getElementById("abasAutenticacao").style.display = "none";
+  document.getElementById("formularioConclusaoCadastro").style.display = "block";
+  document.getElementById("emailConclusaoCadastro").textContent = emailAguardandoVerificacao;
+  campoSenhaCadastro.value = "";
+  campoConfirmacaoSenhaCadastro.value = "";
+  atualizarRequisitosSenha();
+  atualizarMensagemConclusao(mensagem, "sucesso");
+  window.setTimeout(() => campoSenhaCadastro.focus(), 0);
+}
+
+function atualizarMensagemConclusao(mensagem, tipo = "informacao") {
+  const elemento = document.getElementById("mensagemConclusaoCadastro");
+  elemento.textContent = mensagem;
+  elemento.className = `mensagem-verificacao ${tipo}`;
+}
+
+function atualizarMensagemVerificacao(mensagem, tipo = "informacao") {
+  const elemento = document.getElementById("mensagemVerificacao");
+  elemento.textContent = mensagem;
+  elemento.className = `mensagem-verificacao ${tipo}`;
+}
+
+function voltarParaLogin() {
+  document.getElementById("emailLogin").value = emailAguardandoVerificacao;
+  mostrarLogin();
+}
+
+function alternarCorrecaoEmail(exibir) {
+  const painel = document.getElementById("painelCorrecaoEmail");
+  const botao = document.getElementById("botaoAbrirCorrecaoEmail");
+  painel.hidden = !exibir;
+  botao.setAttribute("aria-expanded", String(exibir));
+
+  if (exibir) {
+    document.getElementById("novoEmailVerificacao").value = "";
+    window.setTimeout(() => document.getElementById("novoEmailVerificacao").focus(), 0);
+  }
+}
+
+function atualizarContagemReenvio() {
+  const botao = document.getElementById("botaoReenviarCodigo");
+  const textoBotao = document.getElementById("textoBotaoReenviar");
+  const mensagem = document.getElementById("mensagemReenvio");
+
+  if (segundosRestantesReenvio <= 0) {
+    segundosRestantesReenvio = 0;
+    window.clearInterval(intervaloContagemReenvio);
+    intervaloContagemReenvio = null;
+    botao.disabled = false;
+    textoBotao.textContent = "Reenviar código";
+    mensagem.textContent = "";
+    return;
+  }
+
+  botao.disabled = true;
+  textoBotao.textContent = `Reenviar código (${segundosRestantesReenvio}s)`;
+  mensagem.textContent = `Aguarde ${segundosRestantesReenvio} segundo(s) antes de solicitar outro código.`;
+}
+
+function iniciarContagemReenvio(segundos) {
+  window.clearInterval(intervaloContagemReenvio);
+  segundosRestantesReenvio = Math.max(0, Math.ceil(Number(segundos) || 0));
+  atualizarContagemReenvio();
+
+  if (segundosRestantesReenvio > 0) {
+    intervaloContagemReenvio = window.setInterval(() => {
+      segundosRestantesReenvio -= 1;
+      atualizarContagemReenvio();
+    }, 1000);
+  }
+}
+
+function pararContagemReenvio() {
+  window.clearInterval(intervaloContagemReenvio);
+  intervaloContagemReenvio = null;
+  segundosRestantesReenvio = 0;
+
+  const botao = document.getElementById("botaoReenviarCodigo");
+  const textoBotao = document.getElementById("textoBotaoReenviar");
+  const mensagem = document.getElementById("mensagemReenvio");
+  if (botao) botao.disabled = false;
+  if (textoBotao) textoBotao.textContent = "Reenviar código";
+  if (mensagem) mensagem.textContent = "";
 }
 
 function mostrarAutenticacao() {
@@ -243,7 +381,14 @@ async function entrar() {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: formulario
     }, false);
-    if (!resposta.ok) throw new Error(await obterMensagemErro(resposta));
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      if (["EMAIL_NOT_VERIFIED", "REGISTRATION_NOT_COMPLETED"].includes(erroApi.codigo)) {
+        mostrarFormularioVerificacao(email, erroApi.mensagem, "aviso");
+        return;
+      }
+      throw new Error(erroApi.mensagem);
+    }
 
     const respostaUsuario = await requisicaoApi("/auth/me", {}, false);
     if (!respostaUsuario.ok) throw new Error("Não foi possível iniciar a sessão");
@@ -261,20 +406,235 @@ async function entrar() {
 async function cadastrar() {
   const nome = document.getElementById("nomeCadastro").value.trim();
   const email = document.getElementById("emailCadastro").value.trim();
-  const senha = document.getElementById("senhaCadastro").value;
-  if (!nome || !email || !senha) return mostrarAviso("Preencha todos os campos!", "aviso");
+  if (!nome || !email) return mostrarAviso("Preencha nome e email!", "aviso");
+
+  const campoEmail = document.getElementById("emailCadastro");
+  if (!campoEmail.checkValidity()) return mostrarAviso("Informe um email válido.", "aviso");
+
+  const botao = document.getElementById("botaoContinuarCadastro");
+  const iconeBotao = document.getElementById("iconeContinuarCadastro");
+  const textoBotao = document.getElementById("textoContinuarCadastro");
+  if (botao.disabled) return;
+
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+  iconeBotao.className = "bi bi-arrow-repeat icone-carregamento";
+  textoBotao.textContent = "Enviando código...";
 
   try {
     const resposta = await requisicaoApi("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: nome, email, password: senha })
+      body: JSON.stringify({ name: nome, email })
     }, false);
-    if (!resposta.ok) throw new Error(await obterMensagemErro(resposta));
-    await mostrarAviso("Cadastro realizado! Faça login.", "sucesso");
-    mostrarLogin();
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      throw new Error(erroApi.mensagem);
+    }
+
+    const cadastroPendente = await resposta.json();
+    mostrarFormularioVerificacao(
+      cadastroPendente.email,
+      cadastroPendente.message,
+      cadastroPendente.verification_email_sent ? "sucesso" : "aviso"
+    );
+    iniciarContagemReenvio(cadastroPendente.resend_after_seconds);
   } catch (erro) {
     await mostrarAviso(`Erro: ${erro.message}`, "erro");
+  } finally {
+    botao.disabled = false;
+    botao.removeAttribute("aria-busy");
+    iconeBotao.className = "bi bi-arrow-right";
+    textoBotao.textContent = "Continuar";
+  }
+}
+
+function obterErrosSenha(senha) {
+  const erros = [];
+  if (senha.length < 8) erros.push("A senha deve possuir pelo menos 8 caracteres.");
+  if (!/\p{L}/u.test(senha)) erros.push("A senha deve conter pelo menos uma letra.");
+  if (!/[0-9]/.test(senha)) erros.push("A senha deve conter pelo menos um número.");
+  if (new TextEncoder().encode(senha).length > 72) erros.push("A senha deve ter no máximo 72 bytes.");
+  return erros;
+}
+
+function atualizarEstadoRequisito(id, atendido) {
+  const requisito = document.getElementById(id);
+  requisito.classList.toggle("atendido", atendido);
+  requisito.querySelector("i").className = `bi ${atendido ? "bi-check-circle-fill" : "bi-circle"}`;
+}
+
+function atualizarRequisitosSenha() {
+  const senha = campoSenhaCadastro.value;
+  atualizarEstadoRequisito("requisitoTamanho", senha.length >= 8);
+  atualizarEstadoRequisito("requisitoLetra", /\p{L}/u.test(senha));
+  atualizarEstadoRequisito("requisitoNumero", /[0-9]/.test(senha));
+}
+
+async function confirmarCodigoEmail() {
+  const codigo = campoCodigoVerificacao.value.trim();
+  if (!/^\d{6}$/.test(codigo)) {
+    atualizarMensagemVerificacao("Digite os 6 números do código.", "erro");
+    return;
+  }
+
+  const botao = document.getElementById("botaoConfirmarCodigo");
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+
+  try {
+    const resposta = await requisicaoApi("/auth/verify-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: emailAguardandoVerificacao, code: codigo })
+    }, false);
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      atualizarMensagemVerificacao(erroApi.mensagem, "erro");
+      return;
+    }
+
+    const dados = await resposta.json();
+    campoCodigoVerificacao.value = "";
+    mostrarFormularioConclusaoCadastro(dados.email, dados.message);
+  } catch (erro) {
+    atualizarMensagemVerificacao("Não foi possível confirmar o código. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = false;
+    botao.removeAttribute("aria-busy");
+  }
+}
+
+async function corrigirEmailVerificacao() {
+  const campoNovoEmail = document.getElementById("novoEmailVerificacao");
+  const novoEmail = campoNovoEmail.value.trim();
+
+  if (!novoEmail) {
+    atualizarMensagemVerificacao("Informe o novo email.", "erro");
+    return;
+  }
+  if (!campoNovoEmail.checkValidity()) {
+    atualizarMensagemVerificacao("Informe um email válido.", "erro");
+    return;
+  }
+
+  const botao = document.getElementById("botaoSalvarCorrecaoEmail");
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+
+  try {
+    const resposta = await requisicaoApi("/auth/change-verification-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        current_email: emailAguardandoVerificacao,
+        new_email: novoEmail
+      })
+    }, false);
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      atualizarMensagemVerificacao(erroApi.mensagem, "erro");
+      if (erroApi.segundosEspera > 0) iniciarContagemReenvio(erroApi.segundosEspera);
+      return;
+    }
+
+    const dados = await resposta.json();
+    emailAguardandoVerificacao = dados.email;
+    document.getElementById("emailVerificacao").textContent = dados.email;
+    campoCodigoVerificacao.value = "";
+    alternarCorrecaoEmail(false);
+    atualizarMensagemVerificacao(dados.message, "sucesso");
+    iniciarContagemReenvio(dados.resend_after_seconds);
+    campoCodigoVerificacao.focus();
+  } catch (erro) {
+    atualizarMensagemVerificacao("Não foi possível corrigir o email. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = false;
+    botao.removeAttribute("aria-busy");
+  }
+}
+
+async function concluirCadastro() {
+  const senha = campoSenhaCadastro.value;
+  const confirmacaoSenha = campoConfirmacaoSenhaCadastro.value;
+  const errosSenha = obterErrosSenha(senha);
+
+  if (!senha || !confirmacaoSenha) {
+    atualizarMensagemConclusao("Preencha e confirme a senha.", "erro");
+    return;
+  }
+  if (errosSenha.length > 0) {
+    atualizarMensagemConclusao(errosSenha[0], "erro");
+    return;
+  }
+  if (senha !== confirmacaoSenha) {
+    atualizarMensagemConclusao("A confirmação não corresponde à senha informada.", "erro");
+    return;
+  }
+
+  const botao = document.getElementById("botaoConcluirCadastro");
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+
+  try {
+    const resposta = await requisicaoApi("/auth/complete-registration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: senha, confirm_password: confirmacaoSenha })
+    }, false);
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      atualizarMensagemConclusao(erroApi.mensagem, "erro");
+      return;
+    }
+
+    const usuarioCriado = await resposta.json();
+    document.getElementById("emailLogin").value = usuarioCriado.email;
+    campoSenhaCadastro.value = "";
+    campoConfirmacaoSenhaCadastro.value = "";
+    emailAguardandoVerificacao = "";
+    atualizarRequisitosSenha();
+    await mostrarAviso("Cadastro concluído! Agora você pode entrar.", "sucesso");
+    mostrarLogin();
+  } catch (erro) {
+    atualizarMensagemConclusao("Não foi possível concluir o cadastro. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = false;
+    botao.removeAttribute("aria-busy");
+  }
+}
+
+async function reenviarCodigoVerificacao() {
+  const botao = document.getElementById("botaoReenviarCodigo");
+  botao.disabled = true;
+  botao.setAttribute("aria-busy", "true");
+
+  try {
+    const resposta = await requisicaoApi("/auth/resend-verification", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: emailAguardandoVerificacao })
+    }, false);
+    if (!resposta.ok) {
+      const erroApi = await obterErroApi(resposta);
+      if (erroApi.segundosEspera > 0) {
+        iniciarContagemReenvio(erroApi.segundosEspera);
+      } else {
+        atualizarMensagemVerificacao(erroApi.mensagem, "erro");
+      }
+      return;
+    }
+
+    const dados = await resposta.json();
+    campoCodigoVerificacao.value = "";
+    atualizarMensagemVerificacao(dados.message, "sucesso");
+    iniciarContagemReenvio(dados.resend_after_seconds);
+    campoCodigoVerificacao.focus();
+  } catch (erro) {
+    atualizarMensagemVerificacao("Não foi possível reenviar o código. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = segundosRestantesReenvio > 0;
+    botao.removeAttribute("aria-busy");
   }
 }
 

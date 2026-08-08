@@ -1,9 +1,24 @@
-def cadastrar_e_entrar(cliente, email):
+def cadastrar_e_entrar(cliente, emails_enviados, email):
     cadastro = cliente.post(
         "/auth/register",
-        json={"name": "Pessoa Teste", "email": email, "password": "Senha123"},
+        json={"name": "Pessoa Teste", "email": email},
     )
     assert cadastro.status_code == 201
+    codigo = next(
+        item["codigo"]
+        for item in reversed(emails_enviados)
+        if item["email"] == email
+    )
+    confirmacao = cliente.post(
+        "/auth/verify-email",
+        json={"email": email, "code": codigo},
+    )
+    assert confirmacao.status_code == 200
+    conclusao = cliente.post(
+        "/auth/complete-registration",
+        json={"password": "Senha123", "confirm_password": "Senha123"},
+    )
+    assert conclusao.status_code == 201
     login = cliente.post(
         "/auth/login",
         data={"username": email, "password": "Senha123"},
@@ -11,8 +26,8 @@ def cadastrar_e_entrar(cliente, email):
     assert login.status_code == 200
 
 
-def test_fluxo_completo_de_materias_e_tarefas(cliente):
-    cadastrar_e_entrar(cliente, "pessoa@example.com")
+def test_fluxo_completo_de_materias_e_tarefas(cliente, emails_enviados):
+    cadastrar_e_entrar(cliente, emails_enviados, "pessoa@example.com")
 
     materia = cliente.post("/study/subjects/", json={"name": "Matemática"})
     assert materia.status_code == 200
@@ -46,15 +61,15 @@ def test_fluxo_completo_de_materias_e_tarefas(cliente):
     assert cliente.get("/study/tasks/").json() == []
 
 
-def test_usuario_nao_pode_criar_tarefa_em_materia_de_outro_usuario(cliente):
-    cadastrar_e_entrar(cliente, "primeiro@example.com")
+def test_usuario_nao_pode_criar_tarefa_em_materia_de_outro_usuario(cliente, emails_enviados):
+    cadastrar_e_entrar(cliente, emails_enviados, "primeiro@example.com")
     id_materia = cliente.post(
         "/study/subjects/",
         json={"name": "Privada"},
     ).json()["id"]
 
     cliente.cookies.clear()
-    cadastrar_e_entrar(cliente, "segundo@example.com")
+    cadastrar_e_entrar(cliente, emails_enviados, "segundo@example.com")
     resposta = cliente.post(
         "/study/tasks/",
         json={"title": "Tentativa", "subject_id": id_materia},

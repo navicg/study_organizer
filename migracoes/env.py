@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.banco_dados import Base
 from app.modelos.estudo import Materia, Tarefa  # noqa: F401
+from app.modelos.cadastro import CadastroPendente  # noqa: F401
 from app.modelos.usuario import Usuario  # noqa: F401
 from app.nucleo.configuracao import obter_configuracoes
 

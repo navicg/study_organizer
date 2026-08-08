@@ -353,7 +353,9 @@ select:focus-visible {
 }
 
 #formularioLogin,
-#formularioCadastro {
+#formularioCadastro,
+#formularioVerificacao,
+#formularioConclusaoCadastro {
   animation: aparecer 260ms ease both;
 }
 
@@ -449,6 +451,155 @@ select:focus-visible {
   padding-left: 44px;
 }
 
+.requisitos-senha {
+  display: grid;
+  gap: 5px;
+  margin: 10px 3px 0;
+  padding: 0;
+  color: var(--texto-suave);
+  font-size: 0.72rem;
+  list-style: none;
+}
+
+.requisitos-senha li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: color var(--transicao);
+}
+
+.requisitos-senha li i {
+  color: var(--rosa-500);
+  font-size: 0.68rem;
+}
+
+.requisitos-senha li.atendido {
+  color: var(--selva-700);
+}
+
+.requisitos-senha li.atendido i {
+  color: var(--salvia-700);
+}
+
+.introducao-verificacao {
+  margin-top: 5px;
+  color: var(--texto-suave);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.introducao-verificacao strong {
+  color: var(--cacau-700);
+  overflow-wrap: anywhere;
+}
+
+.botao-corrigir-email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  border: 0;
+  color: var(--cacau-500);
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.botao-corrigir-email:hover {
+  color: var(--cacau-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.painel-correcao-email {
+  margin: -8px 0 22px;
+  padding: 18px;
+  border: 1px solid rgba(129, 120, 90, 0.23);
+  border-radius: 16px;
+  background: var(--creme-100);
+  animation: aparecer 180ms ease both;
+}
+
+.painel-correcao-email[hidden] {
+  display: none;
+}
+
+.painel-correcao-email > p {
+  margin-bottom: 15px;
+  color: var(--texto-suave);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.painel-correcao-email .campo-formulario {
+  margin-bottom: 12px;
+}
+
+.acoes-correcao-email {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.acoes-correcao-email .botao-secundario {
+  min-height: 43px;
+  padding: 0 16px;
+  font-size: 0.75rem;
+}
+
+.botao-link-inline {
+  border: 0;
+  color: var(--texto-suave);
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.botao-link-inline:hover {
+  color: var(--cacau-700);
+}
+
+.campo-codigo input {
+  min-height: 62px;
+  border-color: rgba(129, 120, 90, 0.35);
+  color: var(--cacau-900);
+  font-family: "Poppins", sans-serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.38em;
+  text-align: center;
+}
+
+.mensagem-verificacao {
+  min-height: 22px;
+  margin: -3px 3px 9px;
+  color: var(--texto-suave);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.mensagem-verificacao.sucesso {
+  color: var(--selva-700);
+}
+
+.mensagem-verificacao.aviso {
+  color: var(--cacau-500);
+}
+
+.mensagem-verificacao.erro {
+  color: var(--perigo);
+}
+
+.mensagem-reenvio {
+  min-height: 18px;
+  margin: 10px 3px -3px;
+  color: var(--perigo);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 /* Controles e botões */
 input,
 textarea,
@@ -499,7 +650,9 @@ select:focus {
 .botao-sair,
 .botao-concluir,
 .botao-excluir,
-.botao-modal {
+.botao-modal,
+.botao-contorno,
+.botao-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -524,6 +677,47 @@ select:focus {
   background: var(--selva-900);
   box-shadow: 0 14px 26px rgba(63, 67, 47, 0.24);
   transform: translateY(-2px);
+}
+
+.botao-contorno {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 11px;
+  border: 1px solid rgba(101, 97, 63, 0.3);
+  border-radius: 14px;
+  color: var(--selva-700);
+  background: var(--creme-50);
+  font-size: 0.82rem;
+}
+
+.botao-contorno:hover {
+  border-color: var(--selva-700);
+  background: var(--creme-100);
+  transform: translateY(-1px);
+}
+
+.botao-link {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  color: var(--texto-suave);
+  background: transparent;
+  font-size: 0.76rem;
+}
+
+.botao-link:hover {
+  color: var(--cacau-700);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+  pointer-events: none;
+  transform: none !important;
+}
+
+.icone-carregamento {
+  animation: girar 800ms linear infinite;
 }
 
 .botao-secundario {
@@ -1081,6 +1275,10 @@ select:focus {
 @keyframes aparecer {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes girar {
+  to { transform: rotate(360deg); }
 }
 
 @media (max-width: 980px) {

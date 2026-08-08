@@ -34,3 +34,24 @@ def test_frontend_converte_datas_sem_fuso_como_utc():
     assert "function converterDataUtc" in javascript
     assert "America/Sao_Paulo" in javascript
     assert "`${texto}Z`" in javascript
+
+
+def test_frontend_valida_senha_e_possui_fluxo_de_verificacao():
+    javascript = (RAIZ_PROJETO / "frontend" / "principal.js").read_text(encoding="utf-8")
+    html = (RAIZ_PROJETO / "frontend" / "index.html").read_text(encoding="utf-8")
+
+    assert "function obterErrosSenha" in javascript
+    assert "/auth/verify-email" in javascript
+    assert "/auth/resend-verification" in javascript
+    assert "/auth/change-verification-email" in javascript
+    assert "/auth/complete-registration" in javascript
+    assert "function iniciarContagemReenvio" in javascript
+    assert "window.setInterval" in javascript
+    assert 'id="requisitosSenha"' in html
+    assert 'id="formularioVerificacao"' in html
+    assert 'id="formularioConclusaoCadastro"' in html
+    assert 'id="confirmacaoSenhaCadastro"' in html
+    assert 'id="botaoContinuarCadastro"' in html
+    assert 'textoBotao.textContent = "Enviando código..."' in javascript
+    assert 'id="painelCorrecaoEmail"' in html
+    assert 'id="mensagemReenvio"' in html

@@ -4,7 +4,7 @@ Aplicação web para organizar matérias e tarefas de estudo. Cada usuário poss
 
 ## Funcionalidades
 
-- Cadastro e autenticação de usuários.
+- Cadastro e autenticação de usuários com verificação de e-mail por código.
 - Matérias separadas por usuário.
 - Criação, listagem, conclusão e exclusão de tarefas.
 - Filtros de tarefas pendentes e concluídas.
@@ -47,6 +47,7 @@ tests/               # Testes automatizados
 - Python 3.12 ou compatível
 - PostgreSQL
 - Um banco de dados vazio para uma instalação nova
+- Uma conta ou serviço SMTP para enviar os códigos de verificação
 
 ## Configuração local
 
@@ -90,6 +91,21 @@ DATABASE_URL=postgresql://postgres:senha@localhost:5432/study_organizer
 ```
 
 Nunca publique o arquivo `.env` nem reutilize a chave do ambiente de desenvolvimento em produção.
+
+Configure também o servidor SMTP que enviará os códigos. Use as credenciais fornecidas pelo seu serviço de e-mail e mantenha-as somente no `.env`:
+
+```env
+SMTP_HOST=smtp.seu-provedor.com
+SMTP_PORT=587
+SMTP_USERNAME=seu-usuario
+SMTP_PASSWORD=sua-senha-ou-token
+SMTP_FROM_EMAIL=no-reply@seu-dominio.com
+SMTP_FROM_NAME=Study Organizer
+SMTP_USE_TLS=true
+SMTP_USE_SSL=false
+```
+
+Use `SMTP_USE_TLS=true` normalmente na porta STARTTLS do provedor. Se o provedor exigir conexão SSL direta, desative TLS, ative `SMTP_USE_SSL=true` e use a porta indicada por ele. Sem uma configuração SMTP válida, a API continuará iniciando, mas novos cadastros informarão que não foi possível enviar o código.
 
 ## Banco de dados e migrações
 
@@ -153,6 +169,22 @@ Nas portas locais `5500` e `5501`, o frontend identifica automaticamente a API n
 | `COOKIE_SECURE` | Não | Deve ser `true` em produção com HTTPS. |
 | `COOKIE_SAMESITE` | Não | Política SameSite: `lax`, `strict` ou `none`. |
 | `COOKIE_DOMAIN` | Não | Domínio opcional compartilhado pelo cookie. |
+| `SMTP_HOST` | Para cadastros | Servidor SMTP usado no envio dos códigos. |
+| `SMTP_PORT` | Não | Porta SMTP; padrão `587`. |
+| `SMTP_USERNAME` | Conforme provedor | Usuário da conta SMTP. |
+| `SMTP_PASSWORD` | Conforme provedor | Senha ou token da conta SMTP. |
+| `SMTP_FROM_EMAIL` | Para cadastros | Endereço remetente; usa `SMTP_USERNAME` se omitido. |
+| `SMTP_FROM_NAME` | Não | Nome exibido no remetente. |
+| `SMTP_USE_TLS` | Não | Ativa STARTTLS; padrão `true`. |
+| `SMTP_USE_SSL` | Não | Ativa SSL direto; padrão `false`. |
+| `SMTP_TIMEOUT_SECONDS` | Não | Tempo máximo de conexão; padrão de 10 segundos. |
+| `EMAIL_VERIFICATION_CODE_EXPIRE_MINUTES` | Não | Validade do código; padrão de 10 minutos. |
+| `EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` | Não | Intervalo mínimo entre envios; padrão de 60 segundos. |
+| `EMAIL_VERIFICATION_MAX_SENDS_PER_HOUR` | Não | Máximo de códigos enviados por conta a cada hora; padrão de 5. |
+| `EMAIL_VERIFICATION_MAX_ATTEMPTS` | Não | Tentativas permitidas por código; padrão de 5. |
+| `PENDING_REGISTRATION_EXPIRE_HOURS` | Não | Validade do cadastro ainda não confirmado; padrão de 24 horas. |
+| `REGISTRATION_COMPLETION_EXPIRE_MINUTES` | Não | Validade da sessão para criar a senha após confirmar o código; padrão de 15 minutos. |
+| `REGISTRATION_COOKIE_NAME` | Não | Nome do cookie HttpOnly temporário usado durante o cadastro. |
 
 Para produção, prefira servir frontend e API no mesmo site, mantenha `COOKIE_SAMESITE=lax` e configure `COOKIE_SECURE=true`. Uma implantação realmente entre sites exige `COOKIE_SAMESITE=none`, HTTPS e proteção adicional contra CSRF.
 
@@ -166,6 +198,24 @@ Novas senhas devem possuir:
 
 Os e-mails são removidos de espaços externos e convertidos para letras minúsculas antes de serem armazenados e consultados.
 
+## Verificação de e-mail
+
+O cadastro acontece em três etapas:
+
+1. o usuário informa somente nome e e-mail;
+2. confirma o código numérico de seis dígitos enviado ao endereço informado;
+3. cria e confirma a senha para concluir o cadastro.
+
+Antes da última etapa não existe uma conta em `users`. Os dados temporários ficam em `pending_registrations`, sem senha, e somente depois da confirmação do código e da criação da senha são transformados em uma conta ativa. Pendências não concluídas expiram por padrão em 24 horas.
+
+O código é armazenado somente como hash, expira por padrão em 10 minutos e é invalidado quando um novo código é enviado. Depois de confirmar o código, o navegador recebe uma sessão temporária em cookie HttpOnly, válida por padrão por 15 minutos, para concluir a criação da senha.
+
+Na etapa de confirmação, o usuário pode corrigir um endereço digitado incorretamente. A correção é autorizada pela sessão temporária do cadastro, invalida o código anterior e envia um novo código para o endereço correto. Endereços que já pertencem a contas ativas e endereços com outra pendência recebem tratamentos diferentes.
+
+Repetir nome e e-mail de um cadastro ainda pendente retoma a verificação em vez de informar que já existe uma conta ativa. Somente e-mails presentes em `users` são considerados definitivamente cadastrados.
+
+O reenvio possui intervalo mínimo com contagem regressiva na interface e limite por hora. Tentativas incorretas também são limitadas por código. Contas que já existiam antes da migration de verificação são mantidas como verificadas para não interromper o acesso atual.
+
 ## Testes
 
 Os testes usam um banco SQLite isolado e não acessam o PostgreSQL configurado no `.env`.
@@ -174,7 +224,7 @@ Os testes usam um banco SQLite isolado e não acessam o PostgreSQL configurado n
 pytest
 ```
 
-A suíte cobre autenticação, cookies, expiração de token, política de senha, normalização de e-mail, operações de estudo, isolamento entre usuários e verificações de segurança do frontend.
+A suíte cobre autenticação, cookies, expiração de token, política de senha, confirmação e reenvio de e-mail, limites de abuso, operações de estudo, isolamento entre usuários e verificações de segurança do frontend.
 
 ## Segurança da autenticação
 

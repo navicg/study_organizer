@@ -44,7 +44,7 @@
           </div>
 
           <div class="cartao-autenticacao">
-            <div class="abas-autenticacao" role="tablist" aria-label="Escolha de autenticação">
+            <div id="abasAutenticacao" class="abas-autenticacao" role="tablist" aria-label="Escolha de autenticação">
               <button class="botao-aba ativo" type="button" role="tab" aria-selected="true" onclick="mostrarLogin()">Entrar</button>
               <button class="botao-aba" type="button" role="tab" aria-selected="false" onclick="mostrarCadastro()">Cadastrar</button>
             </div>
@@ -98,16 +98,100 @@
                 </div>
               </div>
 
-              <div class="campo-formulario">
-                <label for="senhaCadastro">Senha</label>
-                <div class="controle-com-icone">
-                  <i class="bi bi-lock"></i>
-                  <input type="password" id="senhaCadastro" placeholder="Senha" minlength="8" maxlength="72" autocomplete="new-password">
+              <button id="botaoContinuarCadastro" class="botao-primario" type="button" onclick="cadastrar()">
+                <i id="iconeContinuarCadastro" class="bi bi-arrow-right"></i>
+                <span id="textoContinuarCadastro">Continuar</span>
+              </button>
+            </div>
+
+            <div id="formularioVerificacao" style="display:none">
+              <div class="cabecalho-formulario">
+                <span class="icone-formulario"><i class="bi bi-envelope-check"></i></span>
+                <div>
+                  <h2>Confirme seu email</h2>
+                  <p class="introducao-verificacao">Enviamos um código de 6 dígitos para <strong id="emailVerificacao"></strong>.</p>
+                  <button id="botaoAbrirCorrecaoEmail" class="botao-corrigir-email" type="button" aria-expanded="false" aria-controls="painelCorrecaoEmail" onclick="alternarCorrecaoEmail(true)">
+                    <i class="bi bi-pencil"></i> Corrigir email
+                  </button>
                 </div>
               </div>
 
-              <button class="botao-primario" type="button" onclick="cadastrar()">
-                <i class="bi bi-person-plus"></i> Cadastrar
+              <div id="painelCorrecaoEmail" class="painel-correcao-email" hidden>
+                <p>Informe o endereço correto. O código anterior deixará de ser válido.</p>
+                <div class="campo-formulario">
+                  <label for="novoEmailVerificacao">Novo email</label>
+                  <input type="email" id="novoEmailVerificacao" placeholder="seuemail@exemplo.com" autocomplete="email">
+                </div>
+                <div class="acoes-correcao-email">
+                  <button id="botaoSalvarCorrecaoEmail" class="botao-secundario" type="button" onclick="corrigirEmailVerificacao()">
+                    <i class="bi bi-check-lg"></i> Salvar email
+                  </button>
+                  <button class="botao-link-inline" type="button" onclick="alternarCorrecaoEmail(false)">Cancelar</button>
+                </div>
+              </div>
+
+              <div class="campo-formulario campo-codigo">
+                <label for="codigoVerificacao">Código de verificação</label>
+                <input
+                  type="text"
+                  id="codigoVerificacao"
+                  placeholder="000000"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  aria-describedby="mensagemVerificacao"
+                >
+              </div>
+
+              <p id="mensagemVerificacao" class="mensagem-verificacao" role="status" aria-live="polite"></p>
+
+              <button id="botaoConfirmarCodigo" class="botao-primario" type="button" onclick="confirmarCodigoEmail()">
+                <i class="bi bi-check-circle"></i> Confirmar código
+              </button>
+              <p id="mensagemReenvio" class="mensagem-reenvio" aria-live="polite"></p>
+              <button id="botaoReenviarCodigo" class="botao-contorno" type="button" onclick="reenviarCodigoVerificacao()">
+                <i class="bi bi-arrow-clockwise"></i> <span id="textoBotaoReenviar">Reenviar código</span>
+              </button>
+              <button class="botao-link" type="button" onclick="voltarParaLogin()">
+                <i class="bi bi-arrow-left"></i> Voltar para o login
+              </button>
+            </div>
+
+            <div id="formularioConclusaoCadastro" style="display:none">
+              <div class="cabecalho-formulario">
+                <span class="icone-formulario"><i class="bi bi-shield-check"></i></span>
+                <div>
+                  <h2>Crie sua senha</h2>
+                  <p class="introducao-verificacao">Email confirmado: <strong id="emailConclusaoCadastro"></strong>.</p>
+                </div>
+              </div>
+
+              <div class="campo-formulario">
+                <label for="senhaConclusaoCadastro">Criar senha</label>
+                <div class="controle-com-icone">
+                  <i class="bi bi-lock"></i>
+                  <input type="password" id="senhaConclusaoCadastro" placeholder="Crie uma senha" minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="requisitosSenha">
+                </div>
+                <ul id="requisitosSenha" class="requisitos-senha" aria-label="Requisitos da senha">
+                  <li id="requisitoTamanho"><i class="bi bi-circle"></i> Pelo menos 8 caracteres</li>
+                  <li id="requisitoLetra"><i class="bi bi-circle"></i> Pelo menos uma letra</li>
+                  <li id="requisitoNumero"><i class="bi bi-circle"></i> Pelo menos um número</li>
+                </ul>
+              </div>
+
+              <div class="campo-formulario">
+                <label for="confirmacaoSenhaCadastro">Confirmar senha</label>
+                <div class="controle-com-icone">
+                  <i class="bi bi-lock-check"></i>
+                  <input type="password" id="confirmacaoSenhaCadastro" placeholder="Repita a senha" minlength="8" maxlength="72" autocomplete="new-password">
+                </div>
+              </div>
+
+              <p id="mensagemConclusaoCadastro" class="mensagem-verificacao" role="status" aria-live="polite"></p>
+
+              <button id="botaoConcluirCadastro" class="botao-primario" type="button" onclick="concluirCadastro()">
+                <i class="bi bi-person-check"></i> Concluir cadastro
               </button>
             </div>
           </div>
